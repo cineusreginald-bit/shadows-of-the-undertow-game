@@ -5285,6 +5285,8 @@ body.titling .hud, body.titling .prompt, body.titling .controls, body.titling .t
   function killWisp(w, quiet, pop) { if (!w.on) return; w.on = false; w.g.visible = false; if (!quiet) burst(w.x, .3, w.z, pop ? 18 : 10, 0x2a1418, pop ? 3.4 : 2.4); if (pop) sfx("pop", .8, 1 + Math.random() * .25); }
   // a stone that leads nowhere: off the route, with no stone beyond it
   const DEAD = ROCKS.map((r, i) => i >= PATH_N && ROCKS.filter((q) => q !== r && Math.hypot(q.x - r.x, q.z - r.z) <= LEAP).length <= 1);
+  ROCKS.forEach((r, i) => { if (DEAD[i]) { r.m.material = rockMat.clone(); r.dead = true; } });      // a dead-end stone has its own material so it can blink red
+  const DEAD_RED = new THREE.Color(0xff1a0a), DEAD_DIM = new THREE.Color(0x0b1118);
   const deadRing = new THREE.Mesh(new THREE.RingGeometry(.95, 1.2, 28), new THREE.MeshBasicMaterial({ color: 0xff3a1a, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })); deadRing.rotation.x = -Math.PI / 2; deadRing.visible = false; scene.add(deadRing);
   function pickLeap(dir) {       // the stone (or bank) he would reach by leaping the way he's pointed
     const m = Math.hypot(dir[0], dir[1]) || 1, ax = dir[0] / m, az = dir[1] / m; let best = null, bs = -9;
@@ -5297,8 +5299,19 @@ body.titling .hud, body.titling .prompt, body.titling .controls, body.titling .t
   }
   // the shadow under the surface
   const underEyes = new THREE.Group(); underEyes.visible = false; scene.add(underEyes);
-  { const blob = new THREE.Mesh(new THREE.CircleGeometry(2.3, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .6, depthWrite: false })); blob.rotation.x = -Math.PI / 2; underEyes.add(blob);
-    [[-.18, .13], [.18, .13], [0, .28], [-.31, .27], [.31, .27], [-.09, -.01], [.09, -.01]].forEach(([x, y]) => { const sp = new THREE.Sprite(eyeHaloMat.clone()); sp.position.set(x * 2.4, .06, -y * 2.4); sp.scale.setScalar(.75); underEyes.add(sp); }); }
+  { const wolfTex = canvasTex(256, 512, (g, w, h) => {      // a wolf swimming, seen from above: head forward, legs paddling out, tail trailing; soft edges like a shape under water
+      g.translate(-w * 4, 0); g.shadowColor = "#000"; g.shadowBlur = 14; g.shadowOffsetX = w * 4; g.fillStyle = "#000";
+      const E = (x, y, rx, ry) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); };
+      const P = (pts) => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) g.lineTo(q[0], q[1]); g.closePath(); g.fill(); };
+      const legs = [[[104, 182], [66, 150], [58, 112]], [[152, 182], [190, 150], [198, 112]], [[110, 330], [76, 366], [72, 406]], [[146, 330], [180, 366], [184, 406]]];      // front legs reaching, back legs kicking
+      g.strokeStyle = "#000"; g.lineWidth = 16; g.lineCap = g.lineJoin = "round"; for (const l of legs) { g.beginPath(); g.moveTo(l[0][0], l[0][1]); g.lineTo(l[1][0], l[1][1]); g.lineTo(l[2][0], l[2][1]); g.stroke(); E(l[2][0], l[2][1], 11, 11); }
+      E(128, 26, 9, 10); P([[119, 24], [137, 24], [152, 74], [104, 74]]);      // snout
+      E(128, 92, 30, 30); P([[108, 80], [76, 62], [104, 112]]); P([[148, 80], [180, 62], [152, 112]]);      // skull and ears
+      E(128, 138, 26, 30); E(128, 188, 44, 46); E(128, 252, 36, 72); E(128, 322, 40, 42);      // neck, chest, body, haunches
+      E(128, 420, 15, 58); P([[118, 440], [138, 440], [128, 500]]);      // tail
+    });
+    const blob = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.2), new THREE.MeshBasicMaterial({ map: wolfTex, transparent: true, opacity: .62, depthWrite: false })); blob.rotation.x = -Math.PI / 2; underEyes.add(blob);
+    [[-.18, .13], [.18, .13], [0, .28], [-.31, .27], [.31, .27], [-.09, -.01], [.09, -.01]].forEach(([x, y]) => { const sp = new THREE.Sprite(eyeHaloMat.clone()); sp.position.set(x * 1.1, .06, -1.55 - y * 1.1); sp.scale.setScalar(.5); underEyes.add(sp); }); }      // the seven eyes sit on the head
   // ---- the island
   const islandMesh = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND.r, ISLAND.r + 1.4, .6, 96), new THREE.MeshStandardMaterial({ map: rockTex, color: 0xa6a39c, roughness: .7, metalness: .08 })); islandMesh.position.set(ISLAND.x, -.22, ISLAND.z); scene.add(islandMesh);
   for (let i = 0; i < 9; i++) { const a = .6 + i * .7, m = new THREE.Mesh(slabGeo(.78, 2.2 + rnd() * 1.6, .78, .22), stoneMat); m.position.set(ISLAND.x + Math.cos(a) * (ISLAND.r - .2), 1, ISLAND.z + Math.sin(a) * (ISLAND.r - .2)); m.rotation.y = rnd() * 3; if (Math.abs(m.position.x - DOOR.x) > 2.4 || m.position.z > DOOR.z + 3) scene.add(m); }
@@ -5681,6 +5694,7 @@ body.titling .hud, body.titling .prompt, body.titling .controls, body.titling .t
         const down = r.sunk > 0 ? Math.min(1, (2.4 - r.sunk) * 3, r.sunk * 1.5) : 0, shake = r.sunk <= 0 && r.t > ROCK_HOLD * .5 ? r.t / ROCK_HOLD * .06 : 0;
         r.m.position.set(r.x + Math.sin(t * 47 + r.z) * shake, -.2 - down * 1.1 - (r.t > ROCK_HOLD * .5 && r.sunk <= 0 ? (r.t / ROCK_HOLD - .5) * .16 : 0), r.z + Math.cos(t * 41 + r.x) * shake);
       }
+      for (const r of ROCKS) if (r.dead) { const lit = (r === on || (S.deT > 0 && S.deadAt === r)) && r.sunk <= 0, blink = lit && Math.sin(t * 14) > 0; r.m.material.emissive.copy(blink ? DEAD_RED : DEAD_DIM); r.m.material.emissiveIntensity = blink ? 1.6 : 1; r.m.material.color.setHex(blink ? 0xd05040 : 0xa3acba); }
       if (on) { baseY = ROCK_TOP; if (on.t < .6) S.safe = on; const dx = S.x - on.x, dz = S.z - on.z, d = Math.hypot(dx, dz), lim = on.r - .3; if (d > lim) { S.x = on.x + dx / d * lim; S.z = on.z + dz / d * lim; } }   // he keeps his feet on the stone
       if (!air && S.onLand && !onIsland && !(S.fallT > 0) && S.z < SHORE_Z + .25) S.z = SHORE_Z + .25;      // the bank: he doesn't wade in
       if (playing && overWater && !on && !air && !(S.fallT > 0)) {     // the stone went down under him
@@ -6081,7 +6095,7 @@ body.titling .hud, body.titling .prompt, body.titling .controls, body.titling .t
     else if (S.emergeT > 0) { if (playing) { S.emergeT -= dt; if (Math.random() < dt * 9) burst(S.wx + (Math.random() - .5) * 1.6, .2, S.wz + (Math.random() - .5) * 1.2, 7, 0x9fc4e8, 3); } wolf.position.y = -3.2 * Math.max(0, S.emergeT / EMERGE); wolf.rotation.x = -.35 * Math.max(0, S.emergeT / EMERGE); }
     else { const jk = S.wJump > 0 ? Math.sin(Math.PI * (1 - S.wJump / .42)) : 0; wolf.position.y = jk * 1.35; wolf.rotation.x = -jk * .28; }      // off the ground while it springs clear
     if (S.wState === "dead") { S.deadT += dt; const k = Math.min(1, S.deadT / .8); wolf.rotation.z = k * 1.45; wbody.position.y = -k * .2; halos.forEach((h) => h.material.opacity *= 1 - k); }
-    underEyes.visible = S.wState === "under"; if (underEyes.visible) { underEyes.position.set(S.wx, -.02, S.wz); underEyes.children.forEach((c, i) => { if (i) c.material.opacity = .6 + .35 * Math.sin(t * 5 + i); }); }
+    underEyes.visible = S.wState === "under"; if (underEyes.visible) { { const dx = S.wx - underEyes.position.x, dz = S.wz - underEyes.position.z; if (dx * dx + dz * dz > 1e-5) { const want = Math.atan2(-dx, -dz); let d = want - underEyes.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); underEyes.rotation.y += d * Math.min(1, dt * 6); } } underEyes.position.set(S.wx, -.02, S.wz); underEyes.children[0].rotation.z = Math.sin(t * 3.2) * .08; underEyes.children.forEach((c, i) => { if (i) c.material.opacity = .6 + .35 * Math.sin(t * 5 + i); }); }
     // first light, the mask, the door
     if (S.dawn !== S.dawnTarget) S.dawn = Math.min(S.dawnTarget, S.dawn + dt * .45);
     applyDawn(); if (id === "mask" || id === "true") wolf.scale.setScalar(1.08 - .2 * S.dawn);
