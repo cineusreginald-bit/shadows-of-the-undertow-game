@@ -4882,8 +4882,8 @@ body.titling .hud, body.titling .prompt, body.titling .controls, body.titling .t
     const v = document.createElement("video"); v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.autoplay = true; v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("aria-hidden", "true"); v.preload = "auto";
     v.dataset.clip = CLIPS[im.dataset.img] ? im.dataset.img : "cs_end"; v.addEventListener("playing", () => v.classList.add("on")); im.after(v); v.src = c; titleVids.push(v); const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); });
   // where the page can fetch files of its own (the website), sharper copies of every clip load quietly in the background and take over; elsewhere the built-in copies play
-  const HQ = {}; (async () => { for (const k of Object.keys(CLIPS)) { try { const r = await fetch("clips/" + k + ".mp4"); if (!r.ok) return; const b = await r.blob(); if (!/video/.test(b.type)) return; HQ[k] = URL.createObjectURL(b);
-        titleVids.forEach((v) => { if (v.dataset.clip === k) { const was = !v.paused; v.src = HQ[k]; if (was) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); } } }); } catch (e) { return; } } })();
+  const HQ = {}; (async () => { for (const k of Object.keys(CLIPS)) { try { const r = await fetch("clips/" + k + ".mp4"); if (!r.ok) continue; const b = await r.blob(); if (!/video/.test(b.type)) continue; HQ[k] = URL.createObjectURL(b);
+        titleVids.forEach((v) => { if (v.dataset.clip === k) { const was = !v.paused; v.src = HQ[k]; if (was) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); } } }); } catch (e) { continue; } } })();      // a missing clip skips only itself
   function titleClips(on) { titleVids.forEach((v) => { if (on) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); } else v.pause(); }); }
   if (!window.THREE) { $("loading").innerHTML = '<span class="label">This game needs WebGL and could not start in this browser.</span>'; return; }
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;

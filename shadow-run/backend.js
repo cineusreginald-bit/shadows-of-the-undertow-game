@@ -15,7 +15,7 @@
   // ---- private stats: insert only, never read back
   function log(event, chapter, time, retries) {
     if (!db || !runId) return;
-    db.from("run_events").insert({ run_id: runId, event, chapter: chapter || null, time_s: secs(time), retries: retries | 0, device })
+    db.from("run_events").insert({ run_id: runId, event, chapter: chapter || null, time_s: secs(time), retries: Math.min(9999, retries | 0), device })
       .then(({ error }) => { if (error) console.warn("[Shadow Run] stat not saved:", error.message); });
   }
 
@@ -95,10 +95,10 @@
     caught(id, time, retries) { log("caught", id, time, retries); },
     quit(id, time, retries) { log("quit", id, time, retries); runId = null; },
     win(time, retries) {
-      log("win", "true", time, retries);
+      log("win", "true", time, retries);      // "true" is the id of the final chapter, where every run ends
       if (!db) return;
       build(); if (!ui) return;
-      last = { time_s: Math.max(30, secs(time)), retries: retries | 0 };
+      last = { time_s: Math.max(30, secs(time)), retries: Math.min(9999, retries | 0) };      // the schema caps retries at 9999
       ui.form.hidden = false; ui.post.disabled = false; say(""); ui.el.hidden = false; load();
     }
   };
