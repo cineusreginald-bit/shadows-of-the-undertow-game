@@ -5050,7 +5050,7 @@ body.titling .hud, body.titling .prompt, body.titling .controls, body.titling .t
     const t = new THREE.Group(); t.add(new THREE.Mesh(trunkGeo, trunkMat));
     if (false) for (let b = 0; b < 2; b++) { const br = new THREE.Mesh(branchGeo, trunkMat); br.position.y = 4 + b * 2; br.rotation.z = (b ? 1 : -1) * (.8 + rnd() * .5); br.rotation.y = rnd() * 6.28; t.add(br); }
     const s = .8 + rnd() * .6; t.position.set(x, 0, z); t.rotation.y = rnd() * 6.28; t.scale.set(s, stump ? .18 + rnd() * .2 : .8 + rnd() * .5, s); scene.add(t);
-    if (stump) circles.push({ x, z, r: .5 * s + .1 });
+    circles.push(stump ? { x, z, r: .5 * s + .1 } : { x, z, r: .9 * s });   // standing trunks are solid too
   }
   const inShrine = (x, z, pad) => Math.hypot(x - SHRINE.x, z - SHRINE.z) < SHRINE.r + (pad || 0);
   for (let z = -7; z > SHORE_Z + 4; z -= 1.6) for (const side of [-1, 1]) { tree(side * (HALF_W + 1 + rnd() * 2), z + rnd()); if (rnd() < .6) tree(side * (HALF_W + 4 + rnd() * 9), z + rnd()); }
@@ -5429,7 +5429,7 @@ body.titling .hud, body.titling .prompt, body.titling .controls, body.titling .t
   const EMERGE = 3;      // seconds the wolf takes to climb out of the lake onto the island
   function setupChapter(i, snap) {
     S.ch = i; const id = CHAPTERS[i].id;
-    Object.assign(S, { inv: 0, dodge: 0, dodgeCd: 0, strike: 0, knock: 0, out: 0, dart: 0, dartT: 4, end: 0, flash: 0, wMove: null, wLast: null, wCombo: 0, snapCd: 2.5, zm: null, cageDone: false, cageT: 0, wJump: 0, wEvaded: false, shSpillT: 5 });
+    Object.assign(S, { inv: 0, dodge: 0, dodgeCd: 0, strike: 0, knock: 0, out: 0, dart: 0, dartT: 4, end: 0, flash: 0, wMove: null, wLast: null, wCombo: 0, snapCd: 2.5, lowWarn: false, zm: null, cageDone: false, cageT: 0, wJump: 0, wEvaded: false, shSpillT: 5 });
     man.rotation.set(0, 0, 0); man.position.y = 0; man.visible = true; $("fade").classList.remove("pov"); wolf.visible = true; wolf.scale.setScalar(.92); rage.intensity = 0; wound.scale.setScalar(0);
     lane.material.opacity = 0; fireRing.visible = false;
     if (id === "cell") {
@@ -5457,7 +5457,7 @@ body.titling .hud, body.titling .prompt, body.titling .controls, body.titling .t
       pits.forEach((p) => p.lit = false); kindling.forEach((k) => { if (k.z > SHRINE.z + SHRINE.r) { k.taken = false; k.g.visible = true; } });
     }
     if (id === "spear") {
-      Object.assign(S, { x: SHRINE.x + 2, z: SHRINE.z + SHRINE.r - 1, heading: 0, hasTorch: true, hasSpear: false, fuel: 70, hp: 3, wx: SHRINE.x + 9, wz: SHRINE.z - 4, wState: "edge" });
+      Object.assign(S, { x: SHRINE.x + 2, z: SHRINE.z + SHRINE.r - 1, heading: 0, hasTorch: true, hasSpear: false, fuel: 70, hp: 3, wolfHp: 3, wx: SHRINE.x + 9, wz: SHRINE.z - 4, wState: "edge" });
       pits[pits.length - 1].lit = true; kindling.forEach((k) => { if (k.z <= SHRINE.z + SHRINE.r) { k.taken = false; k.g.visible = true; } });
     }
     if (id === "duel") {
@@ -5806,13 +5806,15 @@ body.titling .hud, body.titling .prompt, body.titling .controls, body.titling .t
     // ---------- fire: torch, pits, wood, post
     const torchChapter = id === "torch" || id === "spear";
     if (playing && torchChapter && S.hasTorch) S.fuel = Math.max(0, S.fuel - BURN * dt);
-    if (playing && S.hide && S.hasTorch) { S.fuel = Math.max(0, S.fuel - (torchChapter ? HIDE_BURN - BURN : HIDE_BURN) * dt); }      // hiding eats the torch
+    if (playing && S.hide && S.hasTorch && torchChapter) { S.fuel = Math.max(0, S.fuel - (torchChapter ? HIDE_BURN - BURN : HIDE_BURN) * dt); }      // hiding eats the torch
     for (const h of huts) h.em.material.opacity = S.hide === h ? .95 : .5;
     postTorch.visible = !(S.hasTorch || S.ch > 1);
     if (playing && torchChapter) {
       for (const pt of pits) { const d = Math.hypot(pt.x - S.x, pt.z - S.z); if (d < PIT_REACH && S.hasTorch) { if (!pt.lit) { pt.lit = true; S.lit++; S.flash = .5;  sfx("ignite", 1) || noise(.9, .7, 1600, true); } S.fuel = Math.min(100, S.fuel + PIT_REFILL * dt); } }
       for (const k of kindling) if (!k.taken && S.hasTorch && Math.hypot(k.x - S.x, k.z - S.z) < 1.1) { k.taken = true; k.g.visible = false; S.fuel = Math.min(100, S.fuel + KINDLING); S.flash = .3; noise(.4, .45, 2200, true); }
-      if (S.hasTorch && S.fuel <= 0 && S.out === 0) toast("The torch is almost out", 2);
+      if (S.hasTorch && S.fuel > 0 && S.fuel < 25 && !S.lowWarn) { S.lowWarn = true; toast("The torch is almost out", 2); }   // warn while there's still time to find fire
+      if (S.fuel > 40) S.lowWarn = false;
+      if (S.hasTorch && S.fuel <= 0 && S.out === 0) toast("The torch is out", 2);
       S.out = S.hasTorch && S.fuel <= 0 && !S.hide ? S.out + dt : 0;
     }
     // reaching the shrine ends chapter 2; the spear ends chapter 3
