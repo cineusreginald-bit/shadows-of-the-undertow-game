@@ -1,0 +1,22 @@
+# Keeps the Shadow Run leaderboard's free Supabase project from pausing.
+# Supabase pauses a free project after 7 days with no activity.
+# Twice a day this reads the top leaderboard row, the same read the game does.
+# It only reads, and it uses the public key that is already in shadow-run/config.js.
+name: Keep leaderboard awake
+
+on:
+  schedule:
+    - cron: "17 9,21 * * *"   # 4:17 AM and 4:17 PM Eastern (GitHub runs it in UTC)
+  workflow_dispatch:          # lets you run it by hand from the Actions tab
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read one leaderboard row
+        run: |
+          URL="https://cpcbnrwlpxbtjjomging.supabase.co/rest/v1/scores?select=id&limit=1"
+          KEY="sb_publishable_60u-9t9kpi75e6LhChLvyQ_VDwihUsQ"
+          code=$(curl -s -o /dev/null -w "%{http_code}" -H "apikey: $KEY" "$URL")
+          echo "Supabase answered $code"
+          test "$code" = "200"
